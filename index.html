@@ -154,7 +154,7 @@ async function loginPricing(){
   const btn=document.querySelector('#viewPricing');btn.disabled=true;btn.textContent='Checking…';
   status.textContent='Checking customer access…';
   try{
-    const validation=await api('/rest/v1/rpc/validate_customer_price_code',{
+    const validation=await api('/rest/v1/rpc/awg_validate_availability_code',{
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_code:code})
     });
     if(!Array.isArray(validation)||!validation.length)throw new Error('Invalid or inactive customer code.');
