@@ -60,6 +60,8 @@ body.staffMode .availabilityGrid{--availability-cols:76px 128px minmax(205px,1.2
 .wishButton.secondary{background:#eee9dc;color:var(--awg-green-dark);border:1px solid var(--awg-line)}
 .wishButton:disabled{opacity:.48;cursor:not-allowed}.empty{padding:30px;text-align:center;color:#657067}@media(max-width:650px){.tools{grid-template-columns:1fr}.availabilityGrid{--availability-cols:76px 128px 205px 100px repeat(4,148px);min-width:1100px}.stickyBrandBar{min-height:58px;padding:6px 12px}.stickyBrandBar img{height:43px;max-width:245px}.stickyBrandText{font-size:11px}.thumb{width:58px;height:46px}.noPhoto{width:58px}}
 .featuredShareButton{display:block;margin-top:5px;padding:4px 7px;border:1px solid #c7d6cb;border-radius:6px;background:#eef5ee;color:#27583b;font:inherit;font-size:10px;font-weight:700;cursor:pointer}.featuredShareButton:hover{background:#dcebdc}
+
+.photoCopyright{margin:24px 0 4px;padding:18px 20px;border-top:1px solid var(--awg-line);color:var(--awg-text);font-size:13px;line-height:1.55;background:var(--awg-sage);border-radius:10px}.photoCopyright strong{display:block;color:var(--awg-green-dark);font-size:14px}.photoCopyright p{margin:7px 0 0}.photoCopyright p:last-child{margin-top:5px}
 </style>
 <!-- Vercel Web Analytics: aggregate page traffic only -->
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
@@ -95,7 +97,12 @@ body.staffMode .availabilityGrid{--availability-cols:76px 128px minmax(205px,1.2
         </div>
         <div id="list"></div>
       </div>
-    </div><div id="featuredPreview" class="featuredPreview" hidden><button id="featuredPreviewClose" class="featuredPreviewClose" type="button" aria-label="Close featured photo">×</button><img id="featuredPreviewImage" alt=""><div id="featuredPreviewLabel" class="featuredPreviewLabel"></div></div><div id="photoModal" class="modal" hidden><div class="modalBox"><button id="closeModal" class="closeModal" aria-label="Close photo">×</button><img id="modalImage" alt=""></div></div></div>
+    </div>
+    <footer class="photoCopyright" aria-label="Photography copyright notice">
+      <strong>Photography Copyright &amp; Usage Notice</strong>
+      <p>&copy; 2026 Arizona Wholesale Growers. All rights reserved. AWG photographs are provided for the purpose of reviewing our plant availability. Except as permitted by applicable law, no AWG photograph may be copied, reproduced, modified, distributed, republished, displayed on another website or social media platform, or used in advertising or other commercial materials without the prior written permission of Arizona Wholesale Growers. Access to this website does not grant a license to reuse these photographs.</p>
+      <p>To request permission, please contact Arizona Wholesale Growers.</p>
+    </footer><div id="featuredPreview" class="featuredPreview" hidden><button id="featuredPreviewClose" class="featuredPreviewClose" type="button" aria-label="Close featured photo">×</button><img id="featuredPreviewImage" alt=""><div id="featuredPreviewLabel" class="featuredPreviewLabel"></div></div><div id="photoModal" class="modal" hidden><div class="modalBox"><button id="closeModal" class="closeModal" aria-label="Close photo">×</button><img id="modalImage" alt=""></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
 <script>
