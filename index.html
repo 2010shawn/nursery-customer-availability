@@ -61,7 +61,7 @@ body.staffMode .availabilityGrid{--availability-cols:76px 128px minmax(205px,1.2
 .wishButton:disabled{opacity:.48;cursor:not-allowed}.empty{padding:30px;text-align:center;color:#657067}@media(max-width:650px){.tools{grid-template-columns:1fr}.availabilityGrid{--availability-cols:76px 128px 205px 100px repeat(4,148px);min-width:1100px}.stickyBrandBar{min-height:58px;padding:6px 12px}.stickyBrandBar img{height:43px;max-width:245px}.stickyBrandText{font-size:11px}.thumb{width:58px;height:46px}.noPhoto{width:58px}}
 .featuredShareButton{display:block;margin-top:5px;padding:4px 7px;border:1px solid #c7d6cb;border-radius:6px;background:#eef5ee;color:#27583b;font:inherit;font-size:10px;font-weight:700;cursor:pointer}.featuredShareButton:hover{background:#dcebdc}
 
-.photoCopyright{margin:24px 0 4px;padding:18px 20px;border-top:1px solid var(--awg-line);color:var(--awg-text);font-size:13px;line-height:1.55;background:var(--awg-sage);border-radius:10px}.photoCopyright strong{display:block;color:var(--awg-green-dark);font-size:14px}.photoCopyright p{margin:7px 0 0}.photoCopyright p:last-child{margin-top:5px}
+.accountActivityNotice{margin:5px 0 14px;color:#53655a;font-size:12px;line-height:1.4}.photoCopyright{margin:24px 0 4px;padding:18px 20px;border-top:1px solid var(--awg-line);color:var(--awg-text);font-size:13px;line-height:1.55;background:var(--awg-sage);border-radius:10px}.photoCopyright strong{display:block;color:var(--awg-green-dark);font-size:14px}.photoCopyright p{margin:7px 0 0}.photoCopyright p:last-child{margin-top:5px}
 </style>
 <!-- Vercel Web Analytics: aggregate page traffic only -->
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
@@ -76,7 +76,7 @@ body.staffMode .availabilityGrid{--availability-cols:76px 128px minmax(205px,1.2
   </div>
   <div id="pricingStatus" class="pricingStatus">Enter your AWG customer code to view your assigned pricing.</div><div id="buildMarker" style="font-size:11px;color:#7a817b;margin-left:auto">Build: FEATURED-LINKS-2026-10-23-A</div>
 </div>
-<div class="wishBar"><div id="wishBarText" class="wishBarText">Wish List: no plants selected</div><div class="wishActions"><button id="printAvailability" class="wishButton secondary" type="button">Print Availability</button><button id="clearWishList" class="wishButton secondary" type="button" disabled>Clear Wish List</button><button id="createWishPdf" class="wishButton" type="button" disabled>Create PDF Wish List</button></div></div><div id="status" class="status"></div><div class="availabilityShell">
+<p class="accountActivityNotice">Customer pricing access and wish list PDF activity may be associated with your wholesale account for customer service and sales support. Contact AWG to request anonymous activity reporting.</p><div class="wishBar"><div id="wishBarText" class="wishBarText">Wish List: no plants selected</div><div class="wishActions"><button id="printAvailability" class="wishButton secondary" type="button">Print Availability</button><button id="clearWishList" class="wishButton secondary" type="button" disabled>Clear Wish List</button><button id="createWishPdf" class="wishButton" type="button" disabled>Create PDF Wish List</button></div></div><div id="status" class="status"></div><div class="availabilityShell">
       <div class="availabilityGrid">
         <div class="stickyTableHeader">
           <div class="stickyBrandBar">
@@ -160,6 +160,19 @@ function trackFeatured(item){
   if(now-(engagementPhotoTimes.get(key)||0)<30000)return;
   engagementPhotoTimes.set(key,now);engagement('featured_photo',item.botanical_name);
 }
+// Account-level pricing and wishlist events; the short-lived token stays in memory.
+let accountActivityPromise=null;
+function beginAccountActivity(code){
+ const pending=api('/rest/v1/rpc/awg_begin_customer_activity',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_code:code,p_anonymous:false})}).then(value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value)?value:null).catch(()=>null);
+ accountActivityPromise=pending;
+}
+function recordAccountWishlist(){
+ const pending=accountActivityPromise;
+ if(!pending||staffMode)return;
+ void pending.then(token=>{
+  if(token&&pending===accountActivityPromise&&!staffMode)return api('/rest/v1/rpc/awg_record_customer_wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_token:token}),keepalive:true});
+ }).catch(()=>{});
+}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 async function signed(path){if(!path)return '';try{const r=await api('/storage/v1/object/sign/inventory-photos/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});const p=r.signedURL||r.signedUrl;return p?(p.startsWith('http')?p:SUPABASE+(p.startsWith('/storage/v1')?'':'/storage/v1')+p):''}catch(e){console.warn('Photo unavailable',path,e);return ''}}
 function normSize(v){return String(v||'').trim().toLowerCase().replace(/\s+/g,' ')}
@@ -187,6 +200,7 @@ function priceFor(item){
 }
 function pricingTierLabel(v){return v==='tier_3'?'Tier 3':v==='tier_2'?'Tier 2':'List'}
 async function loginPricing(){
+  accountActivityPromise=null;
   const input=document.querySelector('#customerPriceCode');
   const code=input.value.trim().toUpperCase();
   const status=document.querySelector('#pricingStatus');
@@ -233,6 +247,7 @@ async function loginPricing(){
     document.body.classList.add('pricingActive');document.body.classList.remove('staffMode');
     document.querySelector('#hidePricing').hidden=false;input.value='';input.hidden=true;btn.hidden=true;
     status.textContent=pricingCustomer+' · '+pricingTierLabel(pricingTier)+' pricing';
+    beginAccountActivity(code);
     render();
   }catch(err){
     staffMode=false;staffCode='';pricingCustomer='';pricingTier='';
@@ -242,6 +257,7 @@ async function loginPricing(){
   }finally{btn.disabled=false;btn.textContent='View My Pricing'}
 }
 function logoutPricing(){
+  accountActivityPromise=null;
   staffMode=false;staffCode='';staffRows=[];rows=customerRows.slice();
   pricingCustomer='';pricingTier='';priceMapExact.clear();priceMapBot.clear();priceMapCommon.clear();
   document.body.classList.remove('pricingActive','staffMode');
@@ -623,6 +639,7 @@ async function createWishPdf(){
     const stamp=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
     doc.save('AWG-Plant-Wish-List-'+stamp+'.pdf');
     engagement('wishlist_pdf');
+    recordAccountWishlist();
   }catch(err){
     console.error(err);
     document.querySelector('#status').textContent='Wish List PDF could not be created. '+(err&&err.message?err.message:'Please try again.');
