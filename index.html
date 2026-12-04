@@ -120,6 +120,39 @@ body.staffMode .availabilityGrid{--availability-cols:76px 128px minmax(205px,1.2
 
 const SUPABASE='https://yaobdnvvkfyzbsvrnxgf.supabase.co';const KEY='sb_publishable_niMYCWNf10L9x0iNMJ4ADw_jwrhdFkP';let rows=[],customerRows=[],staffRows=[],staffMode=false,staffCode='',featuredPhotos=new Map(),wishList=new Map(),currentMonth='',priceMapExact=new Map(),priceMapBot=new Map(),priceMapCommon=new Map(),pricingCustomer='',pricingTier='',renderSequence=0;
 async function api(path,options={}){const h={apikey:KEY,Authorization:'Bearer '+KEY,...(options.headers||{})};const r=await fetch(SUPABASE+path,{...options,headers:h});if(!r.ok)throw new Error(await r.text());return r.json()}
+// Anonymous engagement: only fixed event categories and catalog labels, never raw searches or credentials.
+function engagement(event,label=''){
+  if(staffMode)return;
+  void api('/rest/v1/rpc/awg_record_engagement',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_event:event,p_label:label}),keepalive:true}).catch(()=>{});
+}
+let engagementSearchTimer,engagementLastPlant='',engagementLastSize='';
+const engagementPhotoTimes=new Map();
+function trackSearch(){
+  clearTimeout(engagementSearchTimer);
+  engagementSearchTimer=setTimeout(()=>{
+    if(staffMode)return;
+    const query=priceNameKey(document.querySelector('#search').value);
+    if(!query){engagementLastPlant='';return;}
+    if(query.length<3)return;
+    const known=groupListings(customerRows);
+    const exact=known.filter(p=>[p.botanical_name,p.common_name].some(v=>priceNameKey(v)===query));
+    const candidates=exact.length?exact:known.filter(p=>[p.botanical_name,p.common_name].some(v=>priceNameKey(v).includes(query)));
+    const names=[...new Set(candidates.map(p=>p.botanical_name).filter(Boolean))];
+    if(names.length!==1){engagementLastPlant='';return;}
+    if(names[0]!==engagementLastPlant){engagementLastPlant=names[0];engagement('plant_search',names[0]);}
+  },1200);
+}
+function trackSize(){
+  const selected=document.querySelector('#size').value;
+  if(!selected){engagementLastSize='';return;}
+  if(selected!==engagementLastSize){engagementLastSize=selected;engagement('size_filter',selected);}
+}
+function trackFeatured(item){
+  if(staffMode)return;
+  const key=listingKey(item),now=Date.now();
+  if(now-(engagementPhotoTimes.get(key)||0)<30000)return;
+  engagementPhotoTimes.set(key,now);engagement('featured_photo',item.botanical_name);
+}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 async function signed(path){if(!path)return '';try{const r=await api('/storage/v1/object/sign/inventory-photos/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});const p=r.signedURL||r.signedUrl;return p?(p.startsWith('http')?p:SUPABASE+(p.startsWith('/storage/v1')?'':'/storage/v1')+p):''}catch(e){console.warn('Photo unavailable',path,e);return ''}}
 function normSize(v){return String(v||'').trim().toLowerCase().replace(/\s+/g,' ')}
@@ -312,7 +345,7 @@ async function openSharedFeaturedLink(){
   const photo=featuredPhotos.get(listingKey(item));
   if(photo&&photo.individual_photo_path){
     const url=await signed(photo.individual_photo_path);
-    if(url)openPhoto(url,(item.common_name||item.botanical_name)+' · '+item.container_size+' · Featured photo');
+    if(url){openPhoto(url,(item.common_name||item.botanical_name)+' · '+item.container_size+' · Featured photo');trackFeatured(item);}
   }
 }
 
@@ -336,7 +369,7 @@ async function showFeaturedPreview(el,item){
   const preview=document.querySelector('#featuredPreview'),img=document.querySelector('#featuredPreviewImage'),label=document.querySelector('#featuredPreviewLabel');
   img.onerror=()=>hideFeaturedPreview();
   img.src=url;img.alt=(item.common_name||item.botanical_name)+' featured individual plant';label.textContent=(item.common_name||item.botanical_name)+' · '+item.container_size;
-  preview.hidden=false;
+  preview.hidden=false;trackFeatured(item);
   const r=el.getBoundingClientRect(),pw=250,ph=345,margin=12;
   let left=r.right+10;if(left+pw>window.innerWidth-margin)left=Math.max(margin,r.left-pw-10);
   let top=Math.max(margin,Math.min(window.innerHeight-ph-margin,r.top-20));
@@ -582,6 +615,7 @@ async function createWishPdf(){
 
     const stamp=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
     doc.save('AWG-Plant-Wish-List-'+stamp+'.pdf');
+    engagement('wishlist_pdf');
   }catch(err){
     console.error(err);
     document.querySelector('#status').textContent='Wish List PDF could not be created. '+(err&&err.message?err.message:'Please try again.');
@@ -788,5 +822,5 @@ async function load(){
     console.error(e);
   }
 }
-document.querySelector('#viewPricing').addEventListener('click',loginPricing);document.querySelector('#hidePricing').addEventListener('click',logoutPricing);document.querySelector('#customerPriceCode').addEventListener('keydown',e=>{if(e.key==='Enter')loginPricing()});document.querySelector('#search').addEventListener('input',render);document.querySelector('#plantType').addEventListener('change',render);document.querySelector('#size').addEventListener('change',render);document.querySelector('#quality').addEventListener('change',render);document.querySelector('#monthSelect').addEventListener('change',e=>loadMonth(e.target.value));document.querySelector('#featuredPreviewClose').addEventListener('click',e=>{e.stopPropagation();hideFeaturedPreview()});document.querySelector('#closeModal').addEventListener('click',closePhoto);document.querySelector('#photoModal').addEventListener('click',e=>{if(e.target.id==='photoModal')closePhoto()});document.querySelector('#printAvailability').addEventListener('click',printAvailability);document.querySelector('#clearWishList').addEventListener('click',clearWishList);document.querySelector('#createWishPdf').addEventListener('click',createWishPdf);document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideFeaturedPreview();closePhoto()}});updateWishBar();load();
+document.querySelector('#viewPricing').addEventListener('click',loginPricing);document.querySelector('#hidePricing').addEventListener('click',logoutPricing);document.querySelector('#customerPriceCode').addEventListener('keydown',e=>{if(e.key==='Enter')loginPricing()});document.querySelector('#search').addEventListener('input',render);document.querySelector('#search').addEventListener('input',trackSearch);document.querySelector('#plantType').addEventListener('change',render);document.querySelector('#size').addEventListener('change',render);document.querySelector('#size').addEventListener('change',trackSize);document.querySelector('#quality').addEventListener('change',render);document.querySelector('#monthSelect').addEventListener('change',e=>loadMonth(e.target.value));document.querySelector('#featuredPreviewClose').addEventListener('click',e=>{e.stopPropagation();hideFeaturedPreview()});document.querySelector('#closeModal').addEventListener('click',closePhoto);document.querySelector('#photoModal').addEventListener('click',e=>{if(e.target.id==='photoModal')closePhoto()});document.querySelector('#printAvailability').addEventListener('click',printAvailability);document.querySelector('#clearWishList').addEventListener('click',clearWishList);document.querySelector('#createWishPdf').addEventListener('click',createWishPdf);document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideFeaturedPreview();closePhoto()}});updateWishBar();load();engagement('page_open');
 </script></body></html>
